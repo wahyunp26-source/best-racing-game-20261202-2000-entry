@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>MONSOON RUSH — Neon Night Circuit</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #05060d; font-family: 'Segoe UI', Arial, sans-serif; }
+  #game-canvas { position: fixed; inset: 0; display: block; }
+  #hud { position: fixed; inset: 0; pointer-events: none; color: #fff; user-select: none; }
+  .panel { background: rgba(5, 8, 20, 0.55); border: 1px solid rgba(0, 229, 255, 0.35); border-radius: 10px; backdrop-filter: blur(2px); }
+  #hud-pos { position: absolute; top: 14px; left: 14px; padding: 8px 16px; text-align: center; }
+  #hud-pos .pos { font-size: 44px; font-weight: 900; line-height: 1; color: #00e5ff; text-shadow: 0 0 14px rgba(0,229,255,.8); }
+  #hud-pos .pos-label { font-size: 11px; letter-spacing: 3px; color: #9be7ff; }
+  #hud-lap { position: absolute; top: 14px; left: 150px; padding: 8px 16px; text-align: center; }
+  #hud-lap .lap { font-size: 30px; font-weight: 900; line-height: 1; color: #ffe600; text-shadow: 0 0 12px rgba(255,230,0,.7); }
+  #hud-lap .lap-label { font-size: 11px; letter-spacing: 3px; color: #fff3a0; }
+  #hud-time { position: absolute; top: 14px; right: 14px; padding: 8px 16px; text-align: right; }
+  #hud-time .time { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  #hud-time .time-label { font-size: 11px; letter-spacing: 3px; color: #9be7ff; }
+  #hud-speed { position: absolute; right: 14px; bottom: 14px; padding: 8px 18px; text-align: right; }
+  #hud-speed .speed { font-size: 52px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 0 16px rgba(0,229,255,.9); }
+  #hud-speed .speed-label { font-size: 12px; letter-spacing: 3px; color: #9be7ff; }
+  #hud-boost { position: absolute; right: 14px; bottom: 108px; padding: 6px 14px; font-size: 16px; font-weight: 900; letter-spacing: 2px; color: #001018; background: #00e5ff; border-radius: 8px; box-shadow: 0 0 18px rgba(0,229,255,.9); display: none; }
+  #hud-msg { position: absolute; top: 22%; left: 50%; transform: translateX(-50%); font-size: 34px; font-weight: 900; letter-spacing: 4px; color: #ffe600; text-shadow: 0 0 18px rgba(255,230,0,.8); display: none; text-align: center; }
+  #hud-minimap { position: absolute; left: 14px; bottom: 14px; border: 1px solid rgba(0,229,255,.35); border-radius: 10px; background: rgba(5,8,20,.55); }
+  #hud-lights { position: absolute; top: 30%; left: 50%; transform: translateX(-50%); display: flex; gap: 18px; }
+  .light { width: 54px; height: 54px; border-radius: 50%; background: #222; border: 3px solid #555; }
+  .light.red { background: #ff2244; box-shadow: 0 0 26px #ff2244; border-color: #ff8899; }
+  .light.green { background: #22ff66; box-shadow: 0 0 26px #22ff66; border-color: #99ffbb; }
+  #hud-go { position: absolute; top: 42%; left: 50%; transform: translateX(-50%); font-size: 64px; font-weight: 900; letter-spacing: 10px; color: #22ff66; text-shadow: 0 0 26px rgba(34,255,102,.9); display: none; }
+  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(10,16,44,.88), rgba(3,4,10,.96)); color: #fff; text-align: center; z-index: 10; }
+  .screen h1 { font-size: 58px; margin: 0; letter-spacing: 6px; color: #00e5ff; text-shadow: 0 0 24px rgba(0,229,255,.9); }
+  .screen h2 { font-size: 22px; margin: 6px 0 18px; letter-spacing: 6px; color: #ffe600; font-weight: 700; }
+  .screen p { font-size: 16px; color: #cfe9ff; max-width: 560px; line-height: 1.6; margin: 6px 0; }
+  .screen .keys { font-size: 14px; color: #9be7ff; }
+  .btn { pointer-events: auto; cursor: pointer; margin-top: 22px; padding: 14px 42px; font-size: 20px; font-weight: 900; letter-spacing: 3px; color: #001018; background: linear-gradient(180deg, #00e5ff, #0099bb); border: none; border-radius: 12px; box-shadow: 0 0 24px rgba(0,229,255,.7); }
+  .btn:hover { filter: brightness(1.15); }
+  #screen-results table { border-collapse: collapse; margin: 10px auto; font-size: 17px; }
+  #screen-results td { padding: 5px 16px; border-bottom: 1px solid rgba(255,255,255,.15); text-align: left; }
+  #screen-results td.pos-cell { color: #ffe600; font-weight: 900; }
+  #screen-pause .btn, #screen-results .btn { margin-top: 14px; }
+  .hidden { display: none !important; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+</head>
+<body>
+<canvas id="game-canvas"></canvas>
+<div id="hud">
+  <div id="hud-pos" class="panel"><div class="pos" id="hud-pos-num">8th</div><div class="pos-label">POSITION</div></div>
+  <div id="hud-lap" class="panel"><div class="lap" id="hud-lap-num">LAP 1/3</div><div class="lap-label">MONSOON RUSH</div></div>
+  <div id="hud-time" class="panel"><div class="time" id="hud-time-num">0:00.00</div><div class="time-label">RACE TIME</div></div>
+  <div id="hud-speed" class="panel"><div class="speed"><span id="hud-speed-num">0</span></div><div class="speed-label">KM/H</div></div>
+  <div id="hud-boost">BOOST!</div>
+  <div id="hud-msg"></div>
+  <canvas id="hud-minimap" width="180" height="140"></canvas>
+  <div id="hud-lights"><div class="light" id="light-1"></div><div class="light" id="light-2"></div><div class="light" id="light-3"></div></div>
+  <div id="hud-go">GO!</div>
+</div>
+
+<div id="screen-title" class="screen">
+  <h1>MONSOON RUSH</h1>
+  <h2>NEON NIGHT CIRCUIT</h2>
+  <p>Rain-slick street racing under neon lights. Three laps, seven rivals, one checkered line. Brake early for the hairpins, hit the boost pads on the straight, and drift the tunnel.</p>
+  <p class="keys">W / &uarr; accelerate &nbsp;&bull;&nbsp; S / &darr; brake &nbsp;&bull;&nbsp; A D / &larr; &rarr; steer &nbsp;&bull;&nbsp; SPACE handbrake drift &nbsp;&bull;&nbsp; R restart &nbsp;&bull;&nbsp; P pause</p>
+  <button class="btn" id="btn-start">START RACE</button>
+</div>
+
+<div id="screen-pause" class="screen hidden">
+  <h1>PAUSED</h1>
+  <p>Take a breath. The rain is waiting.</p>
+  <button class="btn" id="btn-resume">RESUME</button>
+  <button class="btn" id="btn-restart-pause">RESTART RACE</button>
+</div>
+
+<div id="screen-results" class="screen hidden">
+  <h1 id="results-title">RACE COMPLETE</h1>
+  <h2 id="results-sub">YOU FINISHED 1st</h2>
+  <table id="results-table"></table>
+  <p id="results-time"></p>
+  <button class="btn" id="btn-again">RACE AGAIN</button>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
